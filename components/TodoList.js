@@ -1,9 +1,11 @@
 // components/TodoList.js
+
 import React from 'react';
 import { FlatList, StyleSheet } from 'react-native';
-import TodoItem from './TodoItem';
+import TodoItem from './TodoItem'; // O nome do arquivo foi corrigido para 'TodoItem'
 
-const TodoList = ({ todos, onToggle, onDelete }) => {
+// Adicionamos a prop 'onEdit' aqui.
+const TodoList = ({ todos, onToggle, onDelete, onEdit }) => {
   return (
     // FlatList: Componente otimizado para renderizar listas grandes de dados.
     // Ele renderiza apenas os itens visíveis na tela, economizando memória.
@@ -11,11 +13,12 @@ const TodoList = ({ todos, onToggle, onDelete }) => {
       data={todos} // A lista de dados que ele deve renderizar.
       renderItem={({ item }) => (
         // 'renderItem' é a função que diz como cada item da lista deve ser renderizado.
-        // Chamamos o componente TodoItem para cada tarefa.
+        // Agora passamos a nova prop 'onEdit' para o componente filho.
         <TodoItem
           todo={item}
           onToggle={onToggle}
           onDelete={onDelete}
+          onEdit={onEdit} // A nova prop para editar a tarefa.
         />
       )}
       // 'keyExtractor' é uma função para extrair uma chave única para cada item, o que melhora o desempenho.
