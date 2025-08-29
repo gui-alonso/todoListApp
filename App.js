@@ -1,156 +1,185 @@
-// App.js
-
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity } from 'react-native';
-import TodoList from './components/TodoList';
-import TodoModal from './components/TodoModal'; // Importamos o novo componente de modal
-
-// Dados de exemplo para iniciar o app. Simula os dados que viriam do banco de dados.
-const initialTodos = [
-  { id: 1, title: 'Aprender React Native', completed: false },
-  { id: 2, title: 'Construir a API de backend', completed: true },
-  { id: 3, title: 'Integrar o app com a API', completed: false },
-];
+import React, { useEffect, useState } from "react";
+import { SafeAreaView, StyleSheet, Text, FlatList, ActivityIndicator, TouchableOpacity, View } from "react-native";
+import TodoItem from "./components/TodoItem";
+import TodoModal from "./components/TodoModal";
 
 export default function App() {
-  // useState: Um hook do React para adicionar estado a componentes funcionais.
-  // 'todos' é a variável que guarda a lista.
-  // 'setTodos' é a função para atualizar a lista, o que faz a tela renderizar novamente.
-  const [todos, setTodos] = useState(initialTodos);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingTodo, setEditingTodo] = useState(null);
 
-  // 'nextId' simula o ID que o banco de dados criaria para a próxima tarefa.
-  const [nextId, setNextId] = useState(4);
+  const API_URL = "http://10.0.2.2:3000/api/todo"; 
 
-  // Novos estados para o modal
-  const [isModalVisible, setIsModalVisible] = useState(false); // Controla a visibilidade do modal
-  const [editingTodo, setEditingTodo] = useState(null); // Armazena a tarefa que está sendo editada
-
-  // --- Funções de Manipulação Local (Simulando o CRUD) ---
-
-  // handleSaveTodo: Lida com a criação e edição de tarefas.
-  const handleSaveTodo = ({ id, title }) => {
-    if (id) {
-      // Se a tarefa tem um ID, estamos editando.
-      setTodos(
-        todos.map((todo) =>
-          todo.id === id ? { ...todo, title } : todo
-        )
-      );
-    } else {
-      // Se não tem ID, estamos criando uma nova tarefa.
-      const newTodo = {
-        id: nextId,
-        title,
-        completed: false,
-      };
-      setTodos([...todos, newTodo]);
-      setNextId(nextId + 1);
+  // 1) GET - carregar tarefas
+  const fetchTasks = async () => {
+    try {
+      const response = await fetch(API_URL);
+      const data = await response.json();
+      setTasks(data);
+    } catch (error) {
+      console.error("Erro ao buscar tarefas:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // toggleTodo: Muda o status 'completed' da tarefa.
-  // Recebe o 'id' da tarefa e o novo status 'completed'.
-  const toggleTodo = (id, completed) => {
-    // Usa 'map' para iterar sobre a lista.
-    // Se o 'id' for o da tarefa que queremos mudar, retorna um novo objeto com o status 'completed' atualizado.
-    // Caso contrário, retorna a tarefa sem mudanças.
-    setTodos(
-      todos.map((todo) =>
-        todo.id === id ? { ...todo, completed: completed } : todo
-      )
+  // 2) POST - adicionar nova tarefa
+  const addTask = async (title) => {
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, completed: false }),
+      });
+      const newTask = await response.json();
+      setTasks((prev) => [...prev, newTask]);
+    } catch (error) {
+      console.error("Erro ao adicionar tarefa:", error);
+    }
+  };
+
+  // 3) DELETE - remover tarefa
+  const deleteTask = async (id) => {
+    try {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      setTasks((prev) => prev.filter((task) => task.id !== id));
+    } catch (error) {
+      console.error("Erro ao deletar tarefa:", error);
+    }
+  };
+
+  // 4) PATCH - alternar concluída/não concluída
+  const toggleTask = async (id, completed) => {
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: !completed }),
+      });
+      const updatedTask = await response.json();
+      setTasks((prev) =>
+        prev.map((task) => (task.id === id ? updatedTask : task))
+      );
+    } catch (error) {
+      console.error("Erro ao atualizar tarefa:", error);
+    }
+  };
+
+  // 5) Função para editar uma tarefa (usando o modal)
+  const editTask = (task) => {
+    setEditingTodo(task);
+    setIsModalVisible(true);
+  };
+
+  // 6) Função para salvar uma nova tarefa ou uma editada
+  const handleSaveTask = async (taskData) => {
+    if (taskData.id) {
+      // Editar tarefa existente
+      try {
+        const response = await fetch(`${API_URL}/${taskData.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: taskData.title }),
+        });
+        const updatedTask = await response.json();
+        setTasks((prev) =>
+          prev.map((task) => (task.id === taskData.id ? updatedTask : task))
+        );
+      } catch (error) {
+        console.error("Erro ao atualizar tarefa:", error);
+      }
+    } else {
+      // Adicionar nova tarefa
+      await addTask(taskData.title);
+    }
+    setEditingTodo(null); // Limpa o estado de edição
+    setIsModalVisible(false); // Fecha o modal
+  };
+
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator size="large" color="#0000ff" />
+        <Text>Carregando tarefas...</Text>
+      </SafeAreaView>
     );
-  };
-
-  // deleteTodo: Remove uma tarefa da lista.
-  // Recebe o 'id' da tarefa a ser removida.
-  const deleteTodo = (id) => {
-    // Usa 'filter' para criar um novo array com todas as tarefas, exceto a que tem o 'id' fornecido.
-    setTodos(todos.filter((todo) => todo.id !== id));
-  };
-
-  // handleEditTodo: Prepara a tarefa para ser editada e abre o modal.
-  const handleEditTodo = (todo) => {
-    setEditingTodo(todo);
-    setIsModalVisible(true);
-  };
-
-  // handleAddTodo: Abre o modal para adicionar uma nova tarefa.
-  const handleAddTodo = () => {
-    setEditingTodo(null); // Limpa a tarefa de edição para que o modal saiba que é uma nova tarefa.
-    setIsModalVisible(true);
-  };
+  }
 
   return (
-    // SafeAreaView: Para garantir que o conteúdo não se sobreponha à barra de status (notch) no iOS.
     <SafeAreaView style={styles.container}>
-      <Text style={styles.heading}>Minha Lista de Tarefas</Text>
-
-      {/* Componente para exibir a lista. Agora passamos a função 'onEdit' */}
-      <TodoList
-        todos={todos}
-        onToggle={toggleTodo}
-        onDelete={deleteTodo}
-        onEdit={handleEditTodo}
+      <Text style={styles.header}>Minhas Tarefas</Text>
+      <FlatList
+        data={tasks}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => (
+          <TodoItem
+            task={item}
+            onDelete={() => deleteTask(item.id)}
+            onToggle={() => toggleTask(item.id, item.completed)}
+            onEdit={() => editTask(item)}
+          />
+        )}
       />
 
-      {/* Aqui está a mudança! Só renderizamos o botão de adicionar se o modal não estiver visível.
-        A negação '!' do 'isModalVisible' faz com que ele apareça apenas quando o modal está fechado.
-      */}
-      {!isModalVisible && (
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={handleAddTodo}
-        >
-          <Text style={styles.addButtonText}>+</Text>
-        </TouchableOpacity>
-      )}
+      {/* Botão de adicionar nova tarefa */}
+      <TouchableOpacity
+        style={styles.addButton}
+        onPress={() => setIsModalVisible(true)}
+      >
+        <Text style={styles.addButtonText}>+</Text>
+      </TouchableOpacity>
 
-      {/* O nosso novo componente de modal.
-          Ele recebe o estado de visibilidade e as funções de manipulação. */}
+      {/* O Modal de adicionar/editar tarefa */}
       <TodoModal
         isVisible={isModalVisible}
-        onClose={() => setIsModalVisible(false)}
-        onSave={handleSaveTodo}
+        onClose={() => {
+          setIsModalVisible(false);
+          setEditingTodo(null); // Limpa o estado de edição ao fechar
+        }}
+        onSave={handleSaveTask}
         editingTodo={editingTodo}
       />
     </SafeAreaView>
   );
 }
 
-// StyleSheet.create: Cria um objeto de estilos otimizado.
 const styles = StyleSheet.create({
   container: {
-    flex: 1, // Ocupa todo o espaço disponível.
-    backgroundColor: '#F5F5F5',
-    padding: 20,
+    flex: 1,
+    backgroundColor: "#f5f5f5",
+    paddingTop: 40,
   },
-  heading: {
+  header: {
     fontSize: 28,
     fontWeight: 'bold',
+    color: '#333',
     marginBottom: 20,
     textAlign: 'center',
-    color: '#333',
   },
   addButton: {
     position: 'absolute',
     bottom: 30,
     right: 30,
+    backgroundColor: '#4285F4',
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#4285F4',
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 5, // Sombra para Android
-    shadowColor: '#000', // Sombra para iOS
+    elevation: 5,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
   },
   addButtonText: {
     color: '#fff',
-    fontSize: 30,
-    lineHeight: 30,
-    fontWeight: 'bold',
+    fontSize: 35,
+    lineHeight: 35,
   },
 });

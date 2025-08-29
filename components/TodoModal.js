@@ -1,5 +1,3 @@
-// components/TodoModal.js
-
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -8,7 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  Animated, // Importamos a API de animações
+  Animated,
   Keyboard,
   TouchableWithoutFeedback,
 } from 'react-native';
@@ -16,58 +14,46 @@ import {
 const screenHeight = Dimensions.get('window').height;
 
 const TodoModal = ({ isVisible, onClose, onSave, editingTodo }) => {
-  // 'initialTitle' será o título da tarefa sendo editada ou uma string vazia para uma nova tarefa.
   const initialTitle = editingTodo ? editingTodo.title : '';
   const [title, setTitle] = useState(initialTitle);
-  const [modalPosition] = useState(new Animated.Value(screenHeight)); // Inicia o modal fora da tela, na parte de baixo.
+  const [modalPosition] = useState(new Animated.Value(screenHeight));
 
-  // 'useEffect' é um hook que roda quando o componente é montado ou quando suas dependências mudam.
   useEffect(() => {
     if (isVisible) {
-      // Quando o modal se torna visível, animamos a posição para 0, fazendo-o deslizar para cima.
       Animated.timing(modalPosition, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true, // Use o driver nativo para melhor performance
+        useNativeDriver: true,
       }).start();
-      // Se estamos editando, o título é preenchido. Se não, o campo fica vazio.
       setTitle(editingTodo ? editingTodo.title : '');
     } else {
-      // Quando o modal não está visível, animamos a posição para fora da tela.
       Animated.timing(modalPosition, {
         toValue: screenHeight,
         duration: 300,
         useNativeDriver: true,
-      }).start(() => setTitle('')); // Limpa o título após a animação de saída.
+      }).start(() => setTitle(''));
     }
   }, [isVisible, editingTodo]);
 
-  // handleSave: Chamado quando o botão "Salvar" é pressionado.
   const handleSave = () => {
-    // Verificamos se o título não está vazio.
     if (title.trim() === '') {
       return;
     }
-    // 'onSave' é a função que passamos do App.js.
-    // Passamos o 'id' se estivermos editando, caso contrário, passamos `null` para uma nova tarefa.
     onSave({ id: editingTodo ? editingTodo.id : null, title });
-    onClose(); // Fecha o modal.
+    onClose();
   };
 
   const handleClose = () => {
-    // Fecha o modal e limpa o teclado
     Keyboard.dismiss();
     onClose();
   };
 
-  // Se o modal não deve ser visível, não renderizamos nada.
   if (!isVisible) {
     return null;
   }
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-      {/* O componente Animated.View permite que a animação seja aplicada. */}
       <Animated.View style={[styles.modalOverlay, { transform: [{ translateY: modalPosition }] }]}>
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>{editingTodo ? 'Editar Tarefa' : 'Adicionar Tarefa'}</Text>
@@ -76,8 +62,8 @@ const TodoModal = ({ isVisible, onClose, onSave, editingTodo }) => {
             placeholder="Digite sua tarefa..."
             value={title}
             onChangeText={setTitle}
-            onSubmitEditing={handleSave} // Salva a tarefa ao pressionar 'Enter'
-            autoFocus // O cursor já começa no campo
+            onSubmitEditing={handleSave}
+            autoFocus
           />
           <View style={styles.buttonContainer}>
             <TouchableOpacity style={[styles.button, styles.saveButton]} onPress={handleSave}>
@@ -95,7 +81,7 @@ const TodoModal = ({ isVisible, onClose, onSave, editingTodo }) => {
 
 const styles = StyleSheet.create({
   modalOverlay: {
-    ...StyleSheet.absoluteFillObject, // Preenche toda a tela
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
